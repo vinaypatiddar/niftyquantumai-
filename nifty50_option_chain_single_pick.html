@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Nifty 50 Option Chain – Upstox Live</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"/>
+<style>
+  :root {
+    --bg:#0a0d14; --surface:#111520; --surface2:#161b2e;
+    --border:#1e2540; --accent:#00e5ff; --accent2:#7c3aed;
+    --green:#00e676; --red:#ff1744; --orange:#ff9100; --yellow:#ffd600;
+    --text:#e8eaf6; --text-dim:#7986cb; --text-muted:#4a5568;
+    --call-bg:rgba(0,230,118,0.04); --put-bg:rgba(255,23,68,0.04);
+    --atm-bg:rgba(0,229,255,0.07); --shadow:0 4px 32px rgba(0,0,0,0.5);
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh;overflow-x:hidden;}
+  body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+    background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    opacity:.35;}
+
+  /* TOKEN GATE */
+  #tokenGate{position:fixed;inset:0;z-index:1000;
+    background:linear-gradient(135deg,#080b14 0%,#0e1228 60%,#140d28 100%);
+    display:flex;align-items:center;justify-content:center;padding:20px;}
+  .gate-card{background:var(--surface);border:1px solid var(--accent2);border-radius:20px;
+    padding:36px 40px;max-width:520px;width:100%;
+    box-shadow:0 0 60px rgba(124,58,237,.25),var(--shadow);position:relative;overflow:hidden;}
+  .gate-card::before{content:'';position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(circle at 80% 10%,rgba(124,58,237,.15) 0%,transparent 60%);}
+  .gate-logo{display:flex;align-items:center;gap:12px;margin-bottom:28px;}
+  .gate-logo .badge{background:linear-gradient(135deg,var(--accent2),var(--accent));
+    border-radius:10px;padding:9px 14px;font-family:'Space Mono',monospace;
+    font-size:13px;font-weight:700;color:#fff;letter-spacing:1px;}
+  .gate-logo h2{font-size:20px;font-weight:700;color:var(--text);}
+  .gate-logo p{font-size:12px;color:var(--text-dim);}
+  .gate-card h3{font-size:17px;font-weight:700;color:var(--text);margin-bottom:6px;}
+  .gate-card .sub{font-size:13px;color:var(--text-dim);margin-bottom:22px;line-height:1.6;}
+  .field-group{margin-bottom:14px;}
+  .field-label{font-size:11px;text-transform:uppercase;letter-spacing:.8px;
+    color:var(--text-muted);margin-bottom:6px;display:block;}
+  .input-wrap{position:relative;}
+  .input-wrap i.pre{position:absolute;left:14px;top:50%;transform:translateY(-50%);
+    color:var(--accent2);font-size:15px;pointer-events:none;}
+  .input-wrap input, .input-wrap select{
+    width:100%;padding:13px 44px 13px 42px;background:var(--surface2);
+    border:1.5px solid var(--border);border-radius:10px;color:var(--text);
+    font-family:'Space Mono',monospace;font-size:12px;letter-spacing:.5px;
+    outline:none;transition:border-color .2s;}
+  .input-wrap input:focus,.input-wrap select:focus{border-color:var(--accent2);}
+  .input-wrap input::placeholder{color:var(--text-muted);font-family:'DM Sans',sans-serif;font-size:13px;letter-spacing:0;}
+  .input-wrap select{font-family:'DM Sans',sans-serif;font-size:13px;letter-spacing:0;padding-left:42px;cursor:pointer;}
+  .input-wrap select option{background:var(--surface2);}
+  .toggle-vis{position:absolute;right:12px;top:50%;transform:translateY(-50%);
+    background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:14px;padding:4px;}
+  .toggle-vis:hover{color:var(--text-dim);}
+  .row2{display:flex;gap:10px;}
+  .row2 .field-group{flex:1;}
+  .row2 .input-wrap input,.row2 .input-wrap select{padding-left:14px;}
+  .row2 .input-wrap i.pre{display:none;}
+  .connect-btn{width:100%;padding:14px;
+    background:linear-gradient(135deg,var(--accent2),#5b21b6);border:none;
+    border-radius:10px;color:#fff;font-family:'DM Sans',sans-serif;
+    font-size:15px;font-weight:600;cursor:pointer;transition:opacity .2s,transform .15s;
+    display:flex;align-items:center;justify-content:center;gap:10px;margin-top:4px;}
+  .connect-btn:hover{opacity:.9;transform:translateY(-1px);}
+  .connect-btn:disabled{opacity:.5;cursor:not-allowed;transform:none;}
+  .demo-btn{width:100%;padding:11px;margin-top:10px;background:transparent;
+    border:1px dashed var(--border);border-radius:10px;color:var(--text-dim);
+    font-family:'DM Sans',sans-serif;font-size:13px;cursor:pointer;transition:border-color .2s,color .2s;}
+  .demo-btn:hover{border-color:var(--yellow);color:var(--yellow);}
+  .gate-info{margin-top:18px;padding:12px 14px;background:rgba(0,229,255,.05);
+    border:1px solid rgba(0,229,255,.15);border-radius:8px;font-size:12px;
+    color:var(--text-dim);line-height:1.6;}
+  .gate-info a{color:var(--accent);}
+  #gateError{display:none;margin-bottom:12px;padding:10px 14px;
+    background:rgba(255,23,68,.1);border:1px solid rgba(255,23,68,.25);
+    border-radius:8px;font-size:13px;color:var(--red);}
+  #gateSuccess{display:none;margin-bottom:12px;padding:10px 14px;
+    background:rgba(0,230,118,.1);border:1px solid rgba(0,230,118,.25);
+    border-radius:8px;font-size:13px;color:var(--green);}
+
+  /* TOKEN STATUS BAR */
+  .token-bar{background:rgba(124,58,237,.1);border-bottom:1px solid rgba(124,58,237,.2);
+    padding:8px 24px;display:flex;align-items:center;justify-content:space-between;
+    flex-wrap:wrap;gap:8px;position:relative;z-index:10;font-size:12px;}
+  .tinfo{display:flex;align-items:center;gap:8px;color:var(--text-dim);}
+  .sdot{width:7px;height:7px;border-radius:50%;background:var(--green);
+    box-shadow:0 0 6px var(--green);flex-shrink:0;}
+  .sdot.demo{background:var(--yellow);box-shadow:0 0 6px var(--yellow);}
+  .tinfo code{background:var(--surface2);padding:2px 8px;border-radius:4px;
+    font-family:'Space Mono',monospace;font-size:11px;color:var(--accent2);}
+  .tactions{display:flex;gap:8px;}
+  .tactions button{padding:5px 14px;border-radius:6px;font-size:12px;cursor:pointer;
+    font-family:'DM Sans',sans-serif;font-weight:500;transition:all .15s;}
+  .btn-refresh{background:rgba(0,229,255,.1);border:1px solid rgba(0,229,255,.25);color:var(--accent);}
+  .btn-refresh:hover{background:rgba(0,229,255,.2);}
+  .btn-change{background:transparent;border:1px solid var(--border);color:var(--text-muted);}
+  .btn-change:hover{border-color:var(--accent2);color:var(--text-dim);}
+
+  /* HEADER */
+  .header{position:relative;z-index:10;
+    background:linear-gradient(135deg,#0d1226 0%,#131930 60%,#1a1040 100%);
+    border-bottom:1px solid var(--border);}
+  .header-inner{max-width:1400px;margin:0 auto;padding:28px 24px 24px;}
+  .header-top{display:flex;align-items:center;gap:16px;margin-bottom:20px;}
+  .logo-badge{background:linear-gradient(135deg,var(--accent2),var(--accent));
+    border-radius:10px;padding:8px 14px;font-family:'Space Mono',monospace;
+    font-size:13px;font-weight:700;color:#fff;letter-spacing:1px;}
+  .header-title h1{font-size:26px;font-weight:700;color:var(--text);}
+  .header-title p{font-size:13px;color:var(--text-dim);margin-top:2px;}
+  .live-dot{width:8px;height:8px;border-radius:50%;background:var(--orange);
+    box-shadow:0 0 8px var(--orange);animation:pulse 1.4s infinite;
+    display:inline-block;margin-right:6px;}
+  .live-dot.green{background:var(--green);box-shadow:0 0 8px var(--green);}
+  @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(1.4)}}
+  .stats-row{display:flex;flex-wrap:wrap;gap:12px;}
+  .stat-card{background:rgba(255,255,255,.04);border:1px solid var(--border);
+    border-radius:10px;padding:12px 18px;display:flex;flex-direction:column;
+    gap:3px;flex:1;min-width:130px;}
+  .stat-card .lbl{font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.8px;}
+  .stat-card .val{font-size:20px;font-weight:700;font-family:'Space Mono',monospace;color:var(--accent);}
+  .sc-spot .val{color:var(--yellow);}
+  .sc-exp .val{font-size:15px;color:var(--orange);}
+  .sc-pcr .val{color:var(--red);}
+
+  /* MAIN */
+  .main{max-width:1400px;margin:0 auto;padding:24px;position:relative;z-index:5;}
+  .sec-title{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600;
+    text-transform:uppercase;letter-spacing:1.5px;color:var(--text-dim);margin-bottom:14px;}
+  .sec-title::before{content:'';display:block;width:3px;height:18px;
+    background:linear-gradient(to bottom,var(--accent),var(--accent2));border-radius:2px;}
+
+  /* LOADING */
+  .loading-state{padding:48px;text-align:center;display:none;}
+  .loading-state.on{display:block;}
+  .spinner{width:36px;height:36px;border:3px solid var(--border);border-top-color:var(--accent2);
+    border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 14px;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* TABLE */
+  .tbl-wrap{background:var(--surface);border:1px solid var(--border);border-radius:16px;
+    overflow:auto;box-shadow:var(--shadow);margin-bottom:28px;}
+  table{width:100%;border-collapse:collapse;font-size:13px;white-space:nowrap;min-width:900px;}
+  thead th{background:#0e1322;color:var(--text-dim);padding:11px 10px;text-align:right;
+    font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.7px;
+    border-bottom:1px solid var(--border);position:sticky;top:0;z-index:3;}
+  thead tr:first-child th{border-bottom:none;}
+  .gc{background:rgba(0,230,118,.07);color:var(--green);}
+  .gp{background:rgba(255,23,68,.07);color:var(--red);}
+  .gs{background:rgba(0,229,255,.07);color:var(--accent);text-align:center!important;}
+  thead th[data-tip]{cursor:help;border-bottom:1px dashed rgba(255,255,255,.12);}
+  tbody tr{border-bottom:1px solid rgba(255,255,255,.04);transition:background .15s;}
+  tbody tr:hover{background:rgba(255,255,255,.04);}
+  tbody td{padding:9px 10px;text-align:right;}
+  td.sk{text-align:center;font-family:'Space Mono',monospace;font-weight:700;font-size:13px;
+    color:var(--accent);background:rgba(0,229,255,.04);
+    border-left:1px solid var(--border);border-right:1px solid var(--border);}
+  td.cc{background:var(--call-bg);}
+  td.pc{background:var(--put-bg);}
+  .atm-r td{background:var(--atm-bg)!important;}
+  .atm-r td.sk{background:rgba(0,229,255,.15)!important;color:#fff;text-shadow:0 0 8px var(--accent);}
+  .atm-b{font-size:9px;background:var(--accent);color:#000;border-radius:3px;
+    padding:1px 4px;margin-left:5px;font-weight:800;}
+  .pos{color:var(--green);} .neg{color:var(--red);} .hoi{font-weight:700;}
+  [data-tip]{position:relative;}
+  [data-tip]:hover::after{content:attr(data-tip);position:absolute;top:110%;left:50%;
+    transform:translateX(-50%);background:#1e2745;color:#c5cae9;border:1px solid var(--border);
+    border-radius:7px;padding:7px 11px;font-size:11px;white-space:nowrap;z-index:999;
+    pointer-events:none;box-shadow:0 4px 20px rgba(0,0,0,.6);
+    font-family:'DM Sans',sans-serif;font-weight:400;text-transform:none;letter-spacing:0;}
+
+  /* GREEKS */
+  .g-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;margin-bottom:28px;}
+  .g-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px 18px;transition:border-color .2s,transform .2s;}
+  .g-card:hover{border-color:var(--accent2);transform:translateY(-2px);}
+  .g-sym{font-family:'Space Mono',monospace;font-size:28px;font-weight:700;color:var(--accent2);opacity:.8;}
+  .g-name{font-size:13px;font-weight:600;color:var(--text);margin:6px 0 2px;}
+  .g-desc{font-size:12px;color:var(--text-dim);line-height:1.5;}
+  .g-val{font-size:13px;color:var(--accent);font-family:'Space Mono',monospace;margin-top:8px;}
+  .gt-wrap{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:28px;}
+  .gt-wrap table{min-width:0;}
+  .gt-wrap thead th{background:var(--surface2);text-align:left;padding:10px 14px;}
+  .gt-wrap tbody td{padding:9px 14px;text-align:left;font-size:13px;border-bottom:1px solid rgba(255,255,255,.04);}
+  .gt-wrap tbody td:first-child{color:var(--accent);font-family:'Space Mono',monospace;font-weight:700;}
+
+  /* OBS */
+  .obs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin-bottom:28px;}
+  .obs-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px 18px;display:flex;gap:12px;}
+  .obs-ic{font-size:20px;margin-top:2px;flex-shrink:0;}
+  .obs-card h4{font-size:13px;font-weight:600;color:var(--text);margin-bottom:4px;}
+  .obs-card p{font-size:12px;color:var(--text-dim);line-height:1.5;}
+
+  /* SUGGESTION */
+  .sug-box{background:linear-gradient(135deg,#0e1a30,#161030);border:1px solid var(--accent2);
+    border-radius:16px;padding:24px;margin-bottom:28px;
+    box-shadow:0 0 40px rgba(124,58,237,.18),var(--shadow);position:relative;overflow:hidden;}
+  .sug-box::before{content:'';position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(circle at 80% 20%,rgba(124,58,237,.12) 0%,transparent 60%);}
+  .v-sel{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px;}
+  .v-btn{padding:9px 24px;border-radius:8px;border:1.5px solid var(--border);
+    background:transparent;color:var(--text-dim);cursor:pointer;
+    font-family:'DM Sans',sans-serif;font-size:14px;font-weight:500;transition:all .2s;}
+  .v-btn:hover{border-color:var(--accent2);color:var(--text);}
+  .v-btn.ab{border-color:var(--green);color:var(--green);background:rgba(0,230,118,.1);}
+  .v-btn.ar{border-color:var(--red);color:var(--red);background:rgba(255,23,68,.1);}
+  .v-btn.an{border-color:var(--yellow);color:var(--yellow);background:rgba(255,214,0,.08);}
+  .rec-card{background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:12px;padding:20px 22px;display:none;}
+  .rec-card.on{display:block;animation:fi .3s ease;}
+  @keyframes fi{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+  .rec-hd{display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap;}
+  .rec-lbl{font-family:'Space Mono',monospace;font-size:18px;font-weight:700;}
+  .rec-lbl.c{color:var(--green);} .rec-lbl.p{color:var(--red);}
+  .rec-bdg{font-size:11px;padding:3px 9px;border-radius:20px;font-weight:600;letter-spacing:.5px;}
+  .bdg-buy{background:rgba(0,230,118,.15);color:var(--green);border:1px solid rgba(0,230,118,.3);}
+  .bdg-bear{background:rgba(255,23,68,.15);color:var(--red);border:1px solid rgba(255,23,68,.3);}
+  .met-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:12px;margin-bottom:14px;}
+  .met{background:rgba(255,255,255,.04);border-radius:8px;padding:12px 14px;}
+  .met .ml{font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:4px;}
+  .met .mv{font-family:'Space Mono',monospace;font-size:16px;font-weight:700;color:var(--accent);}
+  .mv.c{color:var(--green);} .mv.p{color:var(--red);} .mv.w{color:var(--yellow);}
+  .rec-rsn{font-size:13px;color:var(--text-dim);line-height:1.7;border-top:1px solid var(--border);padding-top:12px;margin-top:4px;}
+  .rec-rsn strong{color:var(--text);}
+  .neut-msg{text-align:center;padding:32px 20px;}
+  .neut-msg .ni{font-size:40px;margin-bottom:12px;}
+  .neut-msg h3{font-size:17px;font-weight:600;color:var(--yellow);margin-bottom:8px;}
+  .neut-msg p{font-size:13px;color:var(--text-dim);line-height:1.7;max-width:480px;margin:0 auto;}
+  .dex{background:rgba(0,229,255,.05);border:1px solid rgba(0,229,255,.18);border-radius:10px;
+    padding:14px 16px;margin-top:16px;font-size:13px;color:var(--text-dim);line-height:1.6;}
+  .dex strong{color:var(--accent);font-family:'Space Mono',monospace;}
+  .fml{background:var(--surface2);border-radius:8px;padding:10px 14px;margin:8px 0;
+    font-family:'Space Mono',monospace;font-size:12px;color:var(--yellow);}
+
+  /* ── SINGLE PICK ENGINE ── */
+  .conv-wrap{margin-bottom:20px;}
+  .conv-label{display:flex;align-items:baseline;gap:12px;margin-bottom:8px;}
+  .conv-side-lbl{font-size:13px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px;font-weight:600;}
+  .conv-score{font-family:'Space Mono',monospace;font-size:26px;font-weight:700;color:var(--accent);}
+  .conv-bar-bg{position:relative;height:10px;background:rgba(255,255,255,.07);border-radius:99px;overflow:visible;margin-bottom:6px;}
+  .conv-bar-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--red) 0%,var(--yellow) 50%,var(--green) 85%);transition:width .8s cubic-bezier(.4,0,.2,1);}
+  .conv-tick{position:absolute;top:-14px;transform:translateX(-50%);font-size:10px;color:var(--text-muted);}
+  .conv-tick::after{content:'';position:absolute;top:12px;left:50%;width:1px;height:10px;background:rgba(255,255,255,.15);}
+  .conv-labels-row{display:flex;justify-content:space-between;font-size:11px;font-weight:600;padding:0 2px;}
+  .single-pick-card{background:rgba(255,255,255,.03);border:1px solid rgba(0,229,255,.2);border-radius:14px;padding:22px 24px;margin-bottom:16px;}
+  .sp-top{display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin-bottom:20px;}
+  .sp-type-badge{font-size:10px;font-weight:700;letter-spacing:1.2px;padding:3px 10px;border-radius:20px;text-transform:uppercase;margin-bottom:6px;display:inline-block;}
+  .sp-type-badge.call-b{background:rgba(0,230,118,.15);color:var(--green);border:1px solid rgba(0,230,118,.3);}
+  .sp-type-badge.put-b{background:rgba(255,23,68,.15);color:var(--red);border:1px solid rgba(255,23,68,.3);}
+  .sp-title{font-family:'Space Mono',monospace;font-size:22px;font-weight:700;color:var(--text);}
+  .sp-arrow{font-size:20px;color:var(--text-muted);flex-shrink:0;}
+  .sp-entry-block{display:flex;flex-direction:column;gap:4px;min-width:90px;}
+  .sp-el{font-size:10px;text-transform:uppercase;letter-spacing:.8px;color:var(--text-muted);}
+  .sp-ev{font-family:'Space Mono',monospace;font-size:20px;font-weight:700;color:var(--accent);}
+  .sp-ev.tgt{color:var(--green);}
+  .sp-ev.sl{color:var(--yellow);}
+  .sp-metrics{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-bottom:16px;}
+  .sp-met{background:rgba(255,255,255,.04);border-radius:8px;padding:11px 13px;}
+  .sp-ml{font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:4px;}
+  .sp-mv{font-family:'Space Mono',monospace;font-size:15px;font-weight:700;color:var(--accent);}
+  .sp-mv.g{color:var(--green);} .sp-mv.r{color:var(--red);} .sp-mv.y{color:var(--yellow);}
+  .sp-reasoning{font-size:13px;color:var(--text-dim);line-height:1.75;border-top:1px solid rgba(255,255,255,.07);padding-top:14px;margin-bottom:14px;}
+  .sp-reasoning strong{color:var(--text);}
+  .sp-formula{background:rgba(0,229,255,.06);border:1px solid rgba(0,229,255,.15);border-radius:8px;padding:12px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+  .sf-label{font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:var(--accent);font-weight:700;flex-shrink:0;}
+  .sf-eq{font-family:'Space Mono',monospace;font-size:12px;color:var(--yellow);}
+  .runner-up{background:rgba(255,255,255,.02);border:1px dashed var(--border);border-radius:10px;padding:14px 18px;font-size:12px;color:var(--text-muted);}
+  .ru-head{font-size:11px;font-weight:700;color:var(--orange);text-transform:uppercase;letter-spacing:.8px;margin-bottom:6px;}
+  .conv-score.high{color:var(--green);}
+  .conv-score.mid{color:var(--yellow);}
+  .conv-score.low{color:var(--red);}
+
+  /* STRATEGIES */
+  .str-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;margin-bottom:28px;}
+  .str-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px 20px;transition:transform .2s,border-color .2s;}
+  .str-card:hover{transform:translateY(-2px);border-color:var(--accent2);}
+  .str-card h4{font-size:14px;font-weight:700;margin-bottom:6px;color:var(--text);}
+  .bias{font-size:11px;padding:2px 8px;border-radius:20px;font-weight:600;margin-left:8px;}
+  .bull{background:rgba(0,230,118,.15);color:var(--green);}
+  .bear{background:rgba(255,23,68,.15);color:var(--red);}
+  .neut{background:rgba(255,214,0,.12);color:var(--yellow);}
+  .str-card p{font-size:12px;color:var(--text-dim);margin-top:6px;line-height:1.6;}
+  .str-meta{margin-top:10px;font-size:12px;}
+  .str-meta span{color:var(--accent);font-family:'Space Mono',monospace;}
+
+  footer{border-top:1px solid var(--border);margin-top:20px;padding:18px 24px;text-align:center;
+    font-size:12px;color:var(--text-muted);position:relative;z-index:5;}
+  footer a{color:var(--accent);text-decoration:none;}
+  footer a:hover{text-decoration:underline;}
+  ::-webkit-scrollbar{width:6px;height:6px;}
+  ::-webkit-scrollbar-track{background:var(--surface);}
+  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+  ::-webkit-scrollbar-thumb:hover{background:var(--accent2);}
+  @media(max-width:700px){
+    .gate-card{padding:24px 18px;}
+    .row2{flex-direction:column;}
+    .main{padding:14px;}
+    .g-grid{grid-template-columns:1fr 1fr;}
+  }
+</style>
+</head>
+<body>
+
+<!-- ═══ TOKEN GATE ═══════════════════════════════════════ -->
+<div id="tokenGate">
+  <div class="gate-card">
+    <div class="gate-logo">
+      <div class="badge">NSE&nbsp;·&nbsp;OC</div>
+      <div>
+        <h2>Nifty 50 Option Chain</h2>
+        <p>Live data powered by Upstox API</p>
+      </div>
+    </div>
+
+    <h3>Connect Your Upstox Account</h3>
+    <p class="sub">Paste your Upstox Access Token to fetch live option chain data. Your token stays in this browser session only — never sent to any server other than Upstox.</p>
+
+    <div id="gateError"><i class="fa fa-circle-exclamation"></i>&nbsp; <span id="gateErrMsg">Invalid token.</span></div>
+    <div id="gateSuccess"><i class="fa fa-circle-check"></i>&nbsp; Token verified! Loading option chain…</div>
+
+    <!-- Token field -->
+    <div class="field-group">
+      <label class="field-label"><i class="fa fa-key" style="margin-right:5px;color:var(--accent2)"></i>Upstox Access Token</label>
+      <div class="input-wrap">
+        <i class="pre fa fa-lock"></i>
+        <input type="password" id="tokenInput" placeholder="Paste your access_token here…" autocomplete="off" spellcheck="false"/>
+        <button class="toggle-vis" onclick="toggleVis()" title="Show/Hide token"><i class="fa fa-eye" id="visIcon"></i></button>
+      </div>
+    </div>
+
+    <!-- Expiry + strikes -->
+    <div class="row2">
+      <div class="field-group">
+        <label class="field-label">Expiry Date</label>
+        <div class="input-wrap">
+          <select id="expirySelect">
+            <option value="2026-03-30">30 Mar 2026 (Weekly)</option>
+            <option value="2026-04-02">02 Apr 2026</option>
+            <option value="2026-04-09">09 Apr 2026</option>
+            <option value="2026-04-24">24 Apr 2026 (Monthly)</option>
+            <option value="2026-05-28">28 May 2026</option>
+          </select>
+        </div>
+      </div>
+      <div class="field-group">
+        <label class="field-label">Strikes around ATM</label>
+        <div class="input-wrap">
+          <input type="number" id="strikesInput" value="10" min="2" max="30" placeholder="10"/>
+        </div>
+      </div>
+    </div>
+
+    <button class="connect-btn" id="connectBtn" onclick="connectUpstox()">
+      <i class="fa fa-plug"></i> Connect &amp; Load Live Data
+    </button>
+    <button class="demo-btn" onclick="loadDemo()">
+      <i class="fa fa-flask"></i> &nbsp;Use Static Demo Data (No Token Required)
+    </button>
+
+    <div class="gate-info">
+      <strong>How to get your Upstox Access Token:</strong><br/>
+      1. Visit <a href="https://upstox.com/developer/api-documentation/open-api/" target="_blank">Upstox Developer Portal</a> → create an app<br/>
+      2. Complete OAuth 2.0 login flow → copy the <code>access_token</code> from the response<br/>
+      3. Tokens are valid for the current trading day (expire at midnight IST)
+    </div>
+  </div>
+</div>
+
+<!-- ═══ MAIN APP ═════════════════════════════════════════ -->
+<div id="mainApp" style="display:none;">
+
+  <!-- Token status bar -->
+  <div class="token-bar">
+    <div class="tinfo">
+      <span class="sdot" id="sDot"></span>
+      <span id="sLabel">Connected</span>
+      <code id="sPrev"></code>
+      <span style="font-size:11px;color:var(--text-muted)" id="sTime"></span>
+    </div>
+    <div class="tactions">
+      <button class="btn-refresh" onclick="refreshData()"><i class="fa fa-rotate-right"></i> Refresh</button>
+      <button class="btn-change" onclick="changeToken()"><i class="fa fa-key"></i> Change Token</button>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="header">
+    <div class="header-inner">
+      <div class="header-top">
+        <div class="logo-badge">NSE&nbsp;·&nbsp;OC</div>
+        <div class="header-title">
+          <h1>Nifty 50 Option Chain</h1>
+          <p><span class="live-dot green" id="hDot"></span><span id="hStatus">Loading…</span></p>
+        </div>
+      </div>
+      <div class="stats-row">
+        <div class="stat-card sc-spot"><span class="lbl">Spot Price</span><span class="val" id="vSpot">—</span></div>
+        <div class="stat-card sc-exp"><span class="lbl">Expiry</span><span class="val" id="vExp">—</span></div>
+        <div class="stat-card"><span class="lbl">IV Range</span><span class="val" id="vIV">—</span></div>
+        <div class="stat-card sc-pcr"><span class="lbl">PCR (Est.)</span><span class="val" id="vPCR">—</span></div>
+        <div class="stat-card"><span class="lbl">Days to Expiry</span><span class="val" id="vDTE">—</span></div>
+        <div class="stat-card"><span class="lbl">Sentiment</span><span class="val" id="vSent" style="font-size:15px">—</span></div>
+      </div>
+    </div>
+  </header>
+
+  <div class="main">
+    <div class="loading-state" id="loadState"><div class="spinner"></div><div style="font-size:14px;color:var(--text-dim)">Fetching live option chain from Upstox…</div></div>
+
+    <div id="chainSec" style="display:none;">
+
+      <!-- Option Chain Table -->
+      <div class="sec-title">Option Chain Table</div>
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th colspan="6" class="gc" style="text-align:center">CALLS</th>
+              <th class="gs" style="text-align:center">STRIKE</th>
+              <th colspan="6" class="gp" style="text-align:center">PUTS</th>
+            </tr>
+            <tr>
+              <th class="gc" data-tip="Open Interest">OI</th>
+              <th class="gc" data-tip="Change in OI vs prev session">Chg OI</th>
+              <th class="gc" data-tip="Total volume today">Volume</th>
+              <th class="gc" data-tip="Implied Volatility %">IV %</th>
+              <th class="gc" data-tip="Last Traded Price">LTP ₹</th>
+              <th class="gc" data-tip="Change in LTP">Chg ₹</th>
+              <th class="gs" data-tip="Strike price">Strike</th>
+              <th class="gp" data-tip="Last Traded Price">LTP ₹</th>
+              <th class="gp" data-tip="Change in LTP">Chg ₹</th>
+              <th class="gp" data-tip="Implied Volatility %">IV %</th>
+              <th class="gp" data-tip="Total volume today">Volume</th>
+              <th class="gp" data-tip="Change in OI vs prev session">Chg OI</th>
+              <th class="gp" data-tip="Open Interest">OI</th>
+            </tr>
+          </thead>
+          <tbody id="chainBody"></tbody>
+        </table>
+      </div>
+
+      <!-- Greeks -->
+      <div class="sec-title">Options Greeks – Context</div>
+      <div class="g-grid">
+        <div class="g-card"><div class="g-sym">Δ</div><div class="g-name">Delta</div><div class="g-desc">Change in option price per ₹1 move in spot. ATM call ≈ +0.50, ATM put ≈ –0.50.</div><div class="g-val">ATM: ±0.50</div></div>
+        <div class="g-card"><div class="g-sym">Γ</div><div class="g-name">Gamma</div><div class="g-desc">Rate of change of delta. Accelerates near expiry.</div><div class="g-val">ATM: 0.03–0.05</div></div>
+        <div class="g-card"><div class="g-sym">Θ</div><div class="g-name">Theta</div><div class="g-desc">Daily premium decay. Brutal near expiry — buyers lose ₹15–40/day on ATM.</div><div class="g-val">ATM: –₹15 to –₹40/day</div></div>
+        <div class="g-card"><div class="g-sym">ν</div><div class="g-name">Vega</div><div class="g-desc">Premium change per 1% IV move. ATM adds ₹8–12 per 1% IV spike.</div><div class="g-val">ATM: ₹8–₹12 / 1% IV</div></div>
+        <div class="g-card"><div class="g-sym">ρ</div><div class="g-name">Rho</div><div class="g-desc">Interest rate sensitivity. Negligible for near-term equity options.</div><div class="g-val">Near-term: ~0</div></div>
+      </div>
+      <div class="gt-wrap">
+        <table>
+          <thead><tr><th>Strike / Metric</th><th>Delta (Call/Put)</th><th>Gamma</th><th>Theta/day</th><th>Vega/1%IV</th><th>Notes</th></tr></thead>
+          <tbody>
+            <tr><td id="atmLabel">~ATM</td><td>+0.50 / –0.50</td><td>0.04</td><td>–₹28</td><td>₹10</td><td>Highest Gamma &amp; Vega impact</td></tr>
+            <tr><td>Near OTM Call</td><td>+0.45 approx</td><td>0.04</td><td>–₹22</td><td>₹9</td><td>Good delta for directional trades</td></tr>
+            <tr><td>OTM Put (–300)</td><td>–0.25 approx</td><td>0.025</td><td>–₹12</td><td>₹7</td><td>Needs larger spot move</td></tr>
+            <tr><td>Deep OTM Put (–800)</td><td>–0.12 approx</td><td>0.012</td><td>–₹8</td><td>₹5</td><td>Low delta; high OI = support</td></tr>
+          </tbody>
+        </table>
+        <div style="padding:12px 16px;font-size:12px;color:var(--text-muted);">
+          <strong style="color:var(--text-dim)">Black-Scholes &amp; Theta:</strong> Near expiry, Theta dominates. Buyers need large, fast moves. Sellers have the time-decay edge.
+        </div>
+      </div>
+
+      <!-- Observations -->
+      <div class="sec-title">Market Observations &amp; Sentiment</div>
+      <div class="obs-grid">
+        <div class="obs-card"><div class="obs-ic" style="color:var(--red)">🐻</div><div><h4>Heavy Put OI vs Call OI</h4><p>Put OI &amp; volumes significantly exceed Calls, indicating strong bearish hedging / downside protection by institutions.</p></div></div>
+        <div class="obs-card"><div class="obs-ic" style="color:var(--orange)">🛡️</div><div><h4>Support Zone</h4><p>Rising Put OI near lower strikes signals downside protection. A breakdown could trigger cascading stop-losses.</p></div></div>
+        <div class="obs-card"><div class="obs-ic" style="color:var(--accent)">📉</div><div><h4>Deep ITM Calls</h4><p>ITM Calls show large negative LTP changes reflecting recent moves. Time value is nearly zero deep in the money.</p></div></div>
+        <div class="obs-card"><div class="obs-ic" style="color:var(--yellow)">📊</div><div><h4 id="ivObsH">IV Range (Normal)</h4><p>Implied Volatility in a normal range. No extreme fear spike, but elevated enough to price in short-term uncertainty.</p></div></div>
+        <div class="obs-card"><div class="obs-ic" style="color:var(--red)">⚖️</div><div><h4>PCR &gt; 1 → Bearish Bias</h4><p>Put-Call Ratio above 1 signals more put buying than calls — classic bearish sentiment or defensive positioning.</p></div></div>
+        <div class="obs-card"><div class="obs-ic" style="color:var(--accent2)">⏰</div><div><h4>Theta Trap for Buyers</h4><p>Near expiry, Theta decay accelerates. Option buyers need large, fast spot moves. Sellers have the edge.</p></div></div>
+      </div>
+
+      <!-- 20-PT SINGLE BEST PICK ENGINE -->
+      <div class="sug-box" id="sugBox">
+        <div class="sec-title"><i class="fa fa-crosshairs" style="color:var(--accent2)"></i>&nbsp; ONE Buy Strike · 20-Point Profit Engine</div>
+        <p style="font-size:13px;color:var(--text-dim);margin-bottom:20px;">
+          The engine scores <strong>every candidate strike</strong> (Calls &amp; Puts) using a conviction index — delta quality, OI build-up, volume confirmation, and IV suitability — then surfaces the <strong>single highest-conviction buy</strong> right now.
+        </p>
+
+        <!-- CONVICTION METER -->
+        <div class="conv-wrap" id="convWrap">
+          <div class="conv-label">
+            <span id="convSide" class="conv-side-lbl">—</span>
+            <span id="convScore" class="conv-score">—</span>
+          </div>
+          <div class="conv-bar-bg">
+            <div class="conv-bar-fill" id="convFill"></div>
+            <div class="conv-tick" style="left:60%"><span>60</span></div>
+            <div class="conv-tick" style="left:75%"><span>75</span></div>
+          </div>
+          <div class="conv-labels-row">
+            <span style="color:var(--red)">Low</span>
+            <span style="color:var(--yellow)">Moderate</span>
+            <span style="color:var(--green)">High</span>
+          </div>
+        </div>
+
+        <!-- SINGLE PICK CARD -->
+        <div id="singlePick" class="single-pick-card">
+          <div class="sp-top">
+            <div>
+              <div class="sp-type-badge" id="spBadge">—</div>
+              <div class="sp-title" id="spTitle">—</div>
+            </div>
+            <div class="sp-entry-block">
+              <div class="sp-el">Entry</div>
+              <div class="sp-ev" id="spEntry">—</div>
+            </div>
+            <div class="sp-arrow">→</div>
+            <div class="sp-entry-block">
+              <div class="sp-el">Target +20</div>
+              <div class="sp-ev tgt" id="spTarget">—</div>
+            </div>
+            <div class="sp-arrow">|</div>
+            <div class="sp-entry-block">
+              <div class="sp-el">Stop Loss</div>
+              <div class="sp-ev sl" id="spSL">—</div>
+            </div>
+          </div>
+          <div class="sp-metrics" id="spMetrics"></div>
+          <div class="sp-reasoning" id="spRsn"></div>
+          <div class="sp-formula">
+            <span class="sf-label">Delta Formula</span>
+            <span class="sf-eq" id="spFormula">Target = Entry + 20 &nbsp;|&nbsp; Spot Move ≈ 20 / Δ</span>
+          </div>
+        </div>
+
+        <!-- RUNNER UP -->
+        <div class="runner-up" id="runnerUp" style="display:none">
+          <div class="ru-head"><i class="fa fa-medal" style="color:var(--orange)"></i> Runner-Up (rejected)</div>
+          <div id="ruText"></div>
+        </div>
+      </div>
+
+      <!-- Strategies -->
+      <div class="sec-title">Result-Oriented Strategy Suggestions</div>
+      <div class="str-grid" id="strGrid"></div>
+
+    </div>
+  </div>
+
+  <footer>
+    <p>Live data via <strong>Upstox API</strong>&nbsp;|&nbsp;
+      Official: <a href="https://www.nseindia.com/option-chain" target="_blank">NSE Option Chain</a>&nbsp;|&nbsp;
+      For <strong>educational purposes only</strong>. Options trading involves significant risk.&nbsp;|&nbsp;© 2026 Nifty OC Viewer
+    </p>
+  </footer>
+</div>
+
+<script>
+/* ─── DEMO / STATIC DATA ──────────────────────────────── */
+const DEMO = {
+  spot:22819.60, expiry:'30 Mar 2026', dte:2, pcr:'1.18', ivRange:'18–30%',
+  chain:[
+    {strike:22000,cOI:11198,  cChgOI:-4038, cVol:19698,  cIV:0,    cLTP:825.45, cChg:-496.60,pLTP:22.80, pChg:-8.10, pIV:29.75,pVol:1924200,pChgOI:22521, pOI:1444547},
+    {strike:22050,cOI:95,     cChgOI:21,    cVol:193,    cIV:0,    cLTP:764.00, cChg:-535.75,pLTP:26.80, pChg:-7.45, pIV:29.58,pVol:433767, pChgOI:2384,  pOI:11613},
+    {strike:22100,cOI:404,    cChgOI:27,    cVol:433,    cIV:18.44,cLTP:741.25, cChg:-491.90,pLTP:31.20, pChg:-5.80, pIV:29.36,pVol:745316, pChgOI:11263, pOI:27087},
+    {strike:22150,cOI:116,    cChgOI:28,    cVol:200,    cIV:19.75,cLTP:695.00, cChg:-491.85,pLTP:36.25, pChg:-4.25, pIV:29.14,pVol:469413, pChgOI:3931,  pOI:10729},
+    {strike:22200,cOI:1312,   cChgOI:63,    cVol:4054,   cIV:18.39,cLTP:644.70, cChg:-499.80,pLTP:42.55, pChg:-1.25, pIV:29.04,pVol:940014, pChgOI:18420, pOI:43423},
+    {strike:22250,cOI:300,    cChgOI:60,    cVol:383,    cIV:21.05,cLTP:604.80, cChg:-498.30,pLTP:48.80, pChg:1.50,  pIV:28.75,pVol:568550, pChgOI:8851,  pOI:14382},
+    {strike:22300,cOI:2362,   cChgOI:-1130, cVol:6282,   cIV:21.13,cLTP:560.00, cChg:-487.15,pLTP:56.55, pChg:5.05,  pIV:28.59,pVol:1111847,pChgOI:4255,  pOI:37363},
+    {strike:22350,cOI:471,    cChgOI:18,    cVol:769,    cIV:21.31,cLTP:516.80, cChg:-491.15,pLTP:65.05, pChg:9.65,  pIV:28.39,pVol:506827, pChgOI:-1541, pOI:9140},
+    {strike:22400,cOI:2387,   cChgOI:150,   cVol:8239,   cIV:21.58,cLTP:475.50, cChg:-486.25,pLTP:75.00, pChg:12.50, pIV:28.10,pVol:350000, pChgOI:-500,  pOI:8000},
+  ]
+};
+
+/* ─── STATE ─────────────────────────────────────────── */
+let TOKEN='', DEMO_MODE=false, DATA=null;
+
+/* ─── GATE HELPERS ──────────────────────────────────── */
+function toggleVis(){
+  const i=document.getElementById('tokenInput'), ic=document.getElementById('visIcon');
+  i.type=i.type==='password'?'text':'password';
+  ic.className=i.type==='text'?'fa fa-eye-slash':'fa fa-eye';
+}
+function showErr(msg){
+  document.getElementById('gateErrMsg').textContent=msg;
+  document.getElementById('gateError').style.display='block';
+  document.getElementById('gateSuccess').style.display='none';
+}
+function showOK(){
+  document.getElementById('gateError').style.display='none';
+  document.getElementById('gateSuccess').style.display='block';
+}
+
+async function connectUpstox(){
+  const t=document.getElementById('tokenInput').value.trim();
+  if(!t){showErr('Please paste your Upstox Access Token.');return;}
+  TOKEN=t; DEMO_MODE=false;
+  const btn=document.getElementById('connectBtn');
+  btn.disabled=true;
+  btn.innerHTML='<span style="width:18px;height:18px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;display:inline-block;animation:spin .7s linear infinite;margin-right:8px"></span>Connecting…';
+  document.getElementById('gateError').style.display='none';
+  try{
+    const d=await fetchUpstox(t);
+    showOK();
+    setTimeout(()=>launch(d),700);
+  }catch(e){
+    showErr(e.message||'API error. Verify token and try again.');
+    btn.disabled=false;
+    btn.innerHTML='<i class="fa fa-plug"></i> Connect &amp; Load Live Data';
+  }
+}
+
+function loadDemo(){DEMO_MODE=true;TOKEN='DEMO';launch(DEMO);}
+function changeToken(){
+  document.getElementById('mainApp').style.display='none';
+  document.getElementById('tokenGate').style.display='flex';
+  const btn=document.getElementById('connectBtn');
+  btn.disabled=false;btn.innerHTML='<i class="fa fa-plug"></i> Connect &amp; Load Live Data';
+  document.getElementById('gateError').style.display='none';
+  document.getElementById('gateSuccess').style.display='none';
+}
+
+/* ─── UPSTOX API ─────────────────────────────────────── */
+async function fetchUpstox(token){
+  const expiry=document.getElementById('expirySelect').value||'2026-03-30';
+  const url=`https://api.upstox.com/v2/option/chain?instrument_key=NSE_INDEX%7CNifty+50&expiry_date=${expiry}`;
+  const r=await fetch(url,{headers:{'Authorization':'Bearer '+token,'Accept':'application/json'}});
+  if(!r.ok){
+    let em='HTTP '+r.status;
+    try{const j=await r.json();em=j?.errors?.[0]?.message||j?.message||em;}catch(x){}
+    throw new Error('Upstox: '+em);
+  }
+  const j=await r.json();
+  if(!j.data||!j.data.length) throw new Error('No data returned. Check expiry date or market hours.');
+  return parseUpstox(j.data, expiry);
+}
+
+function parseUpstox(raw, expiryStr){
+  const chain=raw.map(item=>{
+    const c=item.call_options?.market_data||{};
+    const p=item.put_options?.market_data||{};
+    const cg=item.call_options?.option_greeks||{};
+    const pg=item.put_options?.option_greeks||{};
+    return{
+      strike:item.strike_price,
+      cOI:c.oi||0, cChgOI:c.oi_day_change||0, cVol:c.volume||0,
+      cIV:cg.iv?+parseFloat(cg.iv).toFixed(2):0, cLTP:c.ltp||0, cChg:c.net_change||0,
+      pLTP:p.ltp||0, pChg:p.net_change||0,
+      pIV:pg.iv?+parseFloat(pg.iv).toFixed(2):0, pVol:p.volume||0,
+      pChgOI:p.oi_day_change||0, pOI:p.oi||0,
+    };
+  }).sort((a,b)=>a.strike-b.strike);
+
+  const totC=chain.reduce((s,r)=>s+r.cOI,0);
+  const totP=chain.reduce((s,r)=>s+r.pOI,0);
+  const pcr=(totC>0?totP/totC:1).toFixed(2);
+  const ivVals=chain.filter(r=>r.cIV>0).map(r=>r.cIV);
+  const ivRange=ivVals.length?`${Math.min(...ivVals).toFixed(1)}–${Math.max(...ivVals).toFixed(1)}%`:'—';
+  let atmIdx=0,minD=Infinity;
+  chain.forEach((r,i)=>{const d=Math.abs(r.cLTP-r.pLTP);if(d<minD){minD=d;atmIdx=i;}});
+  const spot=chain[atmIdx]?.strike||22800;
+  const expDate=new Date(expiryStr);
+  const dte=Math.max(0,Math.round((expDate-new Date())/(1000*60*60*24)));
+  const mths=['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const [yr,mo,dy]=expiryStr.split('-');
+  const expiry=`${+dy} ${mths[+mo]} ${yr}`;
+  return{spot,expiry,dte,pcr,ivRange,chain};
+}
+
+/* ─── LAUNCH APP ─────────────────────────────────────── */
+function launch(data){
+  DATA=data;
+  document.getElementById('tokenGate').style.display='none';
+  document.getElementById('mainApp').style.display='block';
+  const prev=DEMO_MODE?'DEMO MODE':TOKEN.slice(0,6)+'…'+TOKEN.slice(-4);
+  document.getElementById('sPrev').textContent=prev;
+  const dot=document.getElementById('sDot'),lbl=document.getElementById('sLabel');
+  if(DEMO_MODE){dot.classList.add('demo');lbl.textContent='Static Demo Data';}
+  else{dot.classList.remove('demo');lbl.textContent='Upstox Live';}
+  setRefreshTime();
+  render(data);
+}
+function setRefreshTime(){document.getElementById('sTime').textContent='Updated: '+new Date().toLocaleTimeString('en-IN');}
+
+async function refreshData(){
+  if(DEMO_MODE){render(DEMO);setRefreshTime();return;}
+  document.getElementById('loadState').classList.add('on');
+  document.getElementById('chainSec').style.display='none';
+  try{
+    const d=await fetchUpstox(TOKEN);
+    DATA=d;setRefreshTime();render(d);
+  }catch(e){
+    document.getElementById('loadState').classList.remove('on');
+    alert('Refresh failed: '+e.message);
+  }
+}
+
+/* ─── RENDER ─────────────────────────────────────────── */
+function f(n,d=2){if(n===null||n===undefined)return'—';if(typeof n==='string')return n;return parseFloat(n).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d});}
+function fc(n){if(n===null||n===undefined)return'—';const cl=n>0?'pos':n<0?'neg':'';return`<span class="${cl}">${n>0?'+':''}${f(n)}</span>`;}
+function fo(n){const cl=+n>0?'pos':+n<0?'neg':'';return`<span class="${cl}">${+n>0?'+':''}${parseInt(n).toLocaleString('en-IN')}</span>`;}
+
+function render(data){
+  document.getElementById('vSpot').textContent='₹'+f(data.spot);
+  document.getElementById('vExp').textContent=data.expiry||'—';
+  document.getElementById('vIV').textContent=data.ivRange||'—';
+  document.getElementById('vPCR').textContent=data.pcr||'—';
+  document.getElementById('vDTE').textContent=data.dte!==undefined?'~'+data.dte:'—';
+  const pcr=parseFloat(data.pcr),se=document.getElementById('vSent');
+  if(pcr>1.2){se.textContent='Bearish';se.style.color='var(--red)';}
+  else if(pcr<0.8){se.textContent='Bullish';se.style.color='var(--green)';}
+  else{se.textContent='Neutral';se.style.color='var(--yellow)';}
+  document.getElementById('hStatus').textContent=DEMO_MODE?'Static Demo Data · 27-Mar-2026 close':`Live · Expiry ${data.expiry} · ${data.dte} days`;
+  document.getElementById('atmLabel').textContent='~'+Math.round(data.spot/50)*50+' ATM';
+  document.getElementById('ivObsH').textContent=`IV ${data.ivRange||'(normal)'}`;
+  buildTable(data.chain, data.spot);
+  buildSug(data.chain, data.spot);
+  buildStrat(data.chain, data.spot);
+  document.getElementById('loadState').classList.remove('on');
+  document.getElementById('chainSec').style.display='block';
+}
+
+function buildTable(chain, spot){
+  const tb=document.getElementById('chainBody'); tb.innerHTML='';
+  const mxP=Math.max(...chain.map(r=>r.pOI)), mxC=Math.max(...chain.map(r=>r.cOI));
+  const atm=chain.reduce((p,r)=>Math.abs(r.strike-spot)<Math.abs(p.strike-spot)?r:p).strike;
+  chain.forEach(row=>{
+    const isAtm=row.strike===atm, hP=row.pOI>=mxP*.5, hC=row.cOI>=mxC*.5;
+    const tr=document.createElement('tr');
+    if(isAtm) tr.classList.add('atm-r');
+    tr.innerHTML=`
+      <td class="cc ${hC?'hoi':''}">${parseInt(row.cOI).toLocaleString('en-IN')}</td>
+      <td class="cc">${fo(row.cChgOI)}</td>
+      <td class="cc">${parseInt(row.cVol).toLocaleString('en-IN')}</td>
+      <td class="cc">${row.cIV?f(row.cIV):'—'}</td>
+      <td class="cc">${f(row.cLTP)}</td>
+      <td class="cc">${fc(row.cChg)}</td>
+      <td class="sk">${parseInt(row.strike).toLocaleString('en-IN')}${isAtm?'<span class="atm-b">ATM</span>':''}</td>
+      <td class="pc">${f(row.pLTP)}</td>
+      <td class="pc">${fc(row.pChg)}</td>
+      <td class="pc">${row.pIV?f(row.pIV):'—'}</td>
+      <td class="pc">${parseInt(row.pVol).toLocaleString('en-IN')}</td>
+      <td class="pc">${fo(row.pChgOI)}</td>
+      <td class="pc ${hP?'hoi':''}">${parseInt(row.pOI).toLocaleString('en-IN')}</td>`;
+    tb.appendChild(tr);
+  });
+}
+
+/* ─── SINGLE-PICK 20-PT ENGINE ────────────────────────── */
+function buildSug(chain, spot){
+  const atm = Math.round(spot / 50) * 50;
+
+  // ── Score a CALL candidate ──────────────────────────────
+  function scoreCall(r){
+    if(!r || r.cLTP < 5) return null;
+    const dist   = r.strike - atm;          // +ve = OTM call
+    const delta  = Math.max(0.12, 0.52 - dist * 0.0012);
+    const reqMv  = Math.round(20 / delta);
+    // Conviction sub-scores (0-25 each)
+    const sDelta  = delta >= 0.40 ? 25 : delta >= 0.28 ? 18 : delta >= 0.18 ? 10 : 5;
+    const sVol    = Math.min(25, Math.round(r.cVol / 800));
+    const sOI     = Math.min(25, Math.round(r.cOI  / 200));
+    const sOIChg  = r.cChgOI > 0 ? 15 : r.cChgOI > -500 ? 8 : 2;
+    const sIV     = (r.cIV > 0 && r.cIV < 26) ? 10 : (r.cIV < 35) ? 5 : 0;
+    const score   = sDelta + sVol + sOI + sOIChg + sIV;
+    return { type:'CALL', row:r, delta, reqMv, score };
+  }
+
+  // ── Score a PUT candidate ───────────────────────────────
+  function scorePut(r){
+    if(!r || r.pLTP < 3) return null;
+    const dist   = spot - r.strike;          // +ve = OTM put
+    const delta  = Math.max(0.08, 0.52 - dist * 0.0012);
+    const reqMv  = Math.round(20 / delta);
+    const sDelta  = delta >= 0.40 ? 25 : delta >= 0.28 ? 18 : delta >= 0.18 ? 10 : 5;
+    const sVol    = Math.min(25, Math.round(r.pVol / 40000));
+    const sOI     = Math.min(25, Math.round(r.pOI  / 40000));
+    const sOIChg  = r.pChgOI > 500 ? 15 : r.pChgOI > 0 ? 10 : 3;
+    const sIV     = (r.pIV > 0 && r.pIV < 32) ? 10 : (r.pIV < 40) ? 5 : 0;
+    const score   = sDelta + sVol + sOI + sOIChg + sIV;
+    return { type:'PUT', row:r, delta, reqMv, score };
+  }
+
+  // ── Build candidate pools ───────────────────────────────
+  const callPool = chain
+    .filter(r => r.strike >= atm - 50 && r.strike <= atm + 400 && r.cLTP > 5)
+    .map(scoreCall).filter(Boolean)
+    .sort((a,b) => b.score - a.score);
+
+  const putPool  = chain
+    .filter(r => r.strike <= spot - 50 && r.strike >= spot - 800 && r.pLTP > 3)
+    .map(scorePut).filter(Boolean)
+    .sort((a,b) => b.score - a.score);
+
+  const best1 = callPool[0] || null;
+  const best2 = putPool[0]  || null;
+
+  // ── Pick winner ─────────────────────────────────────────
+  let winner, runnerUp;
+  if(!best1 && !best2){ renderNoPick(); return; }
+  if(!best1)     { winner=best2; runnerUp=null; }
+  else if(!best2){ winner=best1; runnerUp=null; }
+  else if(best1.score >= best2.score){ winner=best1; runnerUp=best2; }
+  else                               { winner=best2; runnerUp=best1; }
+
+  renderPick(winner, runnerUp, spot);
+}
+
+function renderNoPick(){
+  document.getElementById('singlePick').innerHTML=
+    `<div style="text-align:center;padding:32px 20px;color:var(--text-muted)">⚠️ No suitable buying candidate found in current option chain.</div>`;
+  document.getElementById('convFill').style.width='0%';
+  document.getElementById('convScore').textContent='0 / 100';
+}
+
+function renderPick(w, runner, spot){
+  const isCall = w.type === 'CALL';
+  const r = w.row;
+  const ltp  = isCall ? r.cLTP  : r.pLTP;
+  const oi   = isCall ? r.cOI   : r.pOI;
+  const vol  = isCall ? r.cVol  : r.pVol;
+  const iv   = isCall ? r.cIV   : r.pIV;
+  const chgOI= isCall ? r.cChgOI: r.pChgOI;
+  const tgt  = ltp + 20;
+  const sl   = ltp - 15;
+  const pct  = Math.min(100, Math.round(w.score * 1.1));
+
+  // Conviction bar
+  const fill = document.getElementById('convFill');
+  fill.style.width = '0%';
+  setTimeout(()=>{ fill.style.width = pct + '%'; }, 80);
+  const scoreEl = document.getElementById('convScore');
+  scoreEl.textContent = pct + ' / 100';
+  scoreEl.className = 'conv-score ' + (pct >= 75 ? 'high' : pct >= 50 ? 'mid' : 'low');
+  document.getElementById('convSide').textContent =
+    `Conviction · ${isCall ? '📈 CALL SIDE' : '📉 PUT SIDE'}`;
+
+  // Badge & title
+  document.getElementById('spBadge').textContent = `BUY ${w.type}`;
+  document.getElementById('spBadge').className   = 'sp-type-badge ' + (isCall ? 'call-b' : 'put-b');
+  document.getElementById('spTitle').textContent = `${parseInt(r.strike).toLocaleString('en-IN')} ${w.type}`;
+  document.getElementById('spTitle').style.color = isCall ? 'var(--green)' : 'var(--red)';
+
+  // Prices
+  document.getElementById('spEntry' ).textContent = '₹' + f(ltp);
+  document.getElementById('spTarget').textContent = '₹' + f(tgt);
+  document.getElementById('spSL'    ).textContent = '₹' + f(sl);
+
+  // Metrics grid
+  const spotTarget = isCall ? Math.round(spot + w.reqMv) : Math.round(spot - w.reqMv);
+  const metrics = [
+    {l:'Approx Delta',   v:`~${isCall?'':'-'}${w.delta.toFixed(2)}`, c:''},
+    {l:'Req. Spot Move', v:`${isCall?'+':'-'}${w.reqMv} pts`,          c: isCall ? 'g' : 'r'},
+    {l:'Spot Target',    v:`~${spotTarget.toLocaleString('en-IN')}`,    c:'y'},
+    {l:'Open Interest',  v:parseInt(oi).toLocaleString('en-IN'),        c:''},
+    {l:'OI Change',      v:(chgOI>0?'+':'')+parseInt(chgOI).toLocaleString('en-IN'), c: chgOI>0?'g':'r'},
+    {l:'Volume',         v:parseInt(vol).toLocaleString('en-IN'),       c:''},
+    {l:'Impl. Vol',      v:iv ? f(iv)+'%' : '—',                        c:''},
+    {l:'Conviction',     v:pct+' / 100',                                 c: pct>=75?'g':pct>=50?'y':'r'},
+  ];
+  document.getElementById('spMetrics').innerHTML =
+    metrics.map(m=>`<div class="sp-met"><div class="sp-ml">${m.l}</div><div class="sp-mv ${m.c}">${m.v}</div></div>`).join('');
+
+  // Reasoning
+  const oiDir = chgOI > 0 ? 'rising ↑ (fresh positions)' : 'declining ↓';
+  document.getElementById('spRsn').innerHTML =
+    `<strong>Why this strike?</strong> ${parseInt(r.strike).toLocaleString()} ${w.type} scored <strong>${pct}/100</strong> on the conviction index — highest among all candidates. `
+    + `Delta ≈ <strong>${w.delta.toFixed(2)}</strong>: a <strong>${isCall?'upward':'downward'} ${w.reqMv}-point</strong> Nifty move delivers the +₹20 target. `
+    + `${isCall?'Call':'Put'} OI is ${oiDir}, volume at <strong>${parseInt(vol).toLocaleString()}</strong>. `
+    + (iv ? `IV of <strong>${f(iv)}%</strong> is ${iv < (isCall?26:32) ? 'within a manageable range' : 'elevated — premium may deflate on vol crush'}. ` : '')
+    + `<strong>⚠ Theta alert:</strong> With ~${w.row.dte||'few'} days to expiry, time decay is aggressive — enter only if expecting an <em>imminent same-session move</em>.`;
+
+  // Formula
+  document.getElementById('spFormula').textContent =
+    `Target = ₹${f(ltp)} + 20 = ₹${f(tgt)}  |  Req Spot Move ≈ 20 ÷ ${w.delta.toFixed(2)} ≈ ${w.reqMv} pts`;
+
+  // Runner-up
+  if(runner){
+    const ru = runner.row;
+    const ruLTP = runner.type==='CALL' ? ru.cLTP : ru.pLTP;
+    document.getElementById('runnerUp').style.display='block';
+    document.getElementById('ruText').innerHTML =
+      `${parseInt(ru.strike).toLocaleString()} ${runner.type} · Entry ₹${f(ruLTP)} · Conviction ${Math.min(100,Math.round(runner.score*1.1))}/100 — outscored by the ${w.type} pick above.`;
+  } else {
+    document.getElementById('runnerUp').style.display='none';
+  }
+}
+
+/* ─── STRATEGIES ─────────────────────────────────────── */
+function buildStrat(chain, spot){
+  const s=[...chain].sort((a,b)=>a.strike-b.strike);
+  const ai=s.reduce((bi,r,i)=>Math.abs(r.strike-spot)<Math.abs(s[bi].strike-spot)?i:bi,0);
+  const A=s[ai], OC=s[Math.min(ai+1,s.length-1)], OP=s[Math.max(ai-1,0)], DP=s[Math.max(ai-3,0)];
+  const strats=[
+    {t:`Sell ${parseInt(DP.strike).toLocaleString()} Put`,bias:'neut',bl:'NEUTRAL–BULL',
+     d:`Collect ₹${f(DP.pLTP)} by selling ${parseInt(DP.strike).toLocaleString()} Put. Max profit if Nifty stays above this strike. High OI signals well-watched support.`,
+     m:`Risk: Unlimited below ₹${parseInt(DP.strike).toLocaleString()} &nbsp;|&nbsp; Premium: <span>₹${f(DP.pLTP)}</span>`},
+    {t:'Bull Call Spread',bias:'bull',bl:'BULLISH',
+     d:`Buy ${parseInt(A.strike).toLocaleString()} Call (₹${f(A.cLTP)}) + Sell ${parseInt(OC.strike).toLocaleString()} Call (₹${f(OC.cLTP)}). Net debit ₹${f(A.cLTP-OC.cLTP)}. Defined risk, capped reward.`,
+     m:`Max Profit: <span>₹${f((OC.strike-A.strike)-(A.cLTP-OC.cLTP))}</span> &nbsp;|&nbsp; Max Loss: <span style="color:var(--red)">₹${f(A.cLTP-OC.cLTP)}</span>`},
+    {t:'Bearish Put Spread',bias:'bear',bl:'BEARISH',
+     d:`Buy ${parseInt(A.strike).toLocaleString()} Put (₹${f(A.pLTP)}) + Sell ${parseInt(OP.strike).toLocaleString()} Put (₹${f(OP.pLTP)}). Net debit ₹${f(A.pLTP-OP.pLTP)}. Defined risk.`,
+     m:`Max Profit: <span class="pos">₹${f((A.strike-OP.strike)-(A.pLTP-OP.pLTP))}</span> &nbsp;|&nbsp; Max Loss: <span style="color:var(--red)">₹${f(A.pLTP-OP.pLTP)}</span>`},
+    {t:'Short Strangle',bias:'neut',bl:'NEUTRAL',
+     d:`Sell ${parseInt(DP.strike).toLocaleString()} Put (₹${f(DP.pLTP)}) + Sell ${parseInt(OC.strike).toLocaleString()} Call (₹${f(OC.cLTP)}). Total ₹${f(DP.pLTP+OC.cLTP)}. Profits if range-bound.`,
+     m:`Premium Collected: <span>₹${f(DP.pLTP+OC.cLTP)}</span> &nbsp;|&nbsp; Range: <span>${parseInt(DP.strike).toLocaleString()}–${parseInt(OC.strike).toLocaleString()}</span>`},
+  ];
+  document.getElementById('strGrid').innerHTML=strats.map(s=>`
+    <div class="str-card">
+      <h4>${s.t} <span class="bias ${s.bias}">${s.bl}</span></h4>
+      <p>${s.d}</p>
+      <div class="str-meta">${s.m}</div>
+    </div>`).join('');
+}
+
+
+
+/* ─── ENTER KEY ──────────────────────────────────────── */
+document.getElementById('tokenInput').addEventListener('keydown',e=>{if(e.key==='Enter')connectUpstox();});
+</script>
+</body>
+</html>
